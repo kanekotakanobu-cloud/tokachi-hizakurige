@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>十勝100kmウォーク 運営メニュー</title>
+<style>
+  :root{
+    --bg:#EEF2EE; --surface:#FFFFFF; --ink:#16241E; --muted:#5C6B64;
+    --primary:#1F6F5C; --danger:#B83227; --border:#D6E0D9;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+    padding:env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 24px);
+  }
+  .wrap{max-width:440px; margin:40px auto 0;}
+  h1{font-size:22px; font-weight:800; margin:0 0 8px; text-align:center;}
+  p{font-size:14px; color:var(--muted); margin:0 0 24px; text-align:center;}
+  .card{
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:16px; padding:20px; display:flex; flex-direction:column; gap:14px;
+  }
+  a.btn{
+    display:flex; align-items:center; justify-content:center;
+    text-decoration:none; min-height:60px; border-radius:12px;
+    font-size:17px; font-weight:800; color:#fff;
+  }
+  .btn-cp{background:var(--primary);}
+  .btn-retire{background:var(--danger);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>十勝100kmウォーク</h1>
+  <p>使用する機能を選んでください</p>
+  <div class="card">
+    <a class="btn btn-cp" href="./cp_scan.html">CP通過スキャン（スタッフ用）</a>
+    <a class="btn btn-retire" href="./retire.html">リタイヤ申告（参加者用）</a>
+  </div>
+</div>
+</body>
+</html>
