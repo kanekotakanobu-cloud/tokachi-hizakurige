@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>リタイヤ状況マップ（スタッフ用）</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{
+    --bg:#EEF2EE; --surface:#FFFFFF; --ink:#16241E; --muted:#5C6B64;
+    --primary:#1F6F5C; --danger:#B83227; --border:#D6E0D9;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+    padding:env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 24px);
+  }
+  .wrap{max-width:600px; margin:0 auto;}
+  header{
+    display:flex; justify-content:space-between; align-items:center;
+    margin:14px 0 10px;
+  }
+  h1{font-size:20px; font-weight:800; margin:0;}
+  .btn-reload{
+    background:var(--primary); color:#fff; border:none; border-radius:8px;
+    padding:8px 14px; font-size:14px; font-weight:700; cursor:pointer;
+  }
+  #map{
+    width:100%; height:300px; border-radius:14px;
+    border:1px solid var(--border); margin-bottom:12px; background:#ddd;
+  }
+  .info-bar{
+    display:flex; justify-content:space-between; font-size:13px; color:var(--muted);
+    margin:0 2px 8px;
+  }
+  .card{
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:12px; padding:12px 14px; margin-bottom:10px;
+    display:flex; justify-content:space-between; align-items:center; gap:10px;
+  }
+  .bib{font-size:20px; font-weight:800; color:var(--danger);}
+  .meta{font-size:13px; color:var(--muted);}
+  a.map-btn{
+    display:inline-flex; align-items:center; justify-content:center;
+    background:var(--primary); color:#fff; text-decoration:none;
+    padding:10px 14px; border-radius:10px; font-size:14px; font-weight:700;
+    white-space:nowrap;
+  }
+  .empty{
+    text-align:center; color:var(--muted); padding:24px 0;
+    background:var(--surface); border-radius:12px; border:1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>リタイヤ状況マップ</h1>
+    <button id="reloadBtn" class="btn-reload">更新</button>
+  </header>
+
+  <div id="map"></div>
+
+  <div class="info-bar">
+    <span>件数: <b id="count">-</b> 件</span>
+    <span id="updated">読み込み中...</span>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<script>
+  var GAS_URL = "https://script.google.com/macros/s/AKfycbzuK2qigbIv-WqCfDpLeddghu394paNaMSoDDrktUpoVB6Sk47CM9QxHqfwQoU4Nu48gg/exec";
+
+  // 十勝・芽室・鹿追付近を初期表示
+  var map = L.map('map').setView([43.05, 142.98], 10);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors'
+  }).addTo(map);
+  var markersLayer = L.layerGroup().addTo(map);
+
+  var reloadBtn = document.getElementById('reloadBtn');
+  var countEl = document.getElementById('count');
+  var updatedEl = document.getElementById('updated');
+  var listEl = document.getElementById('list');
+
+  reloadBtn.addEventListener('click', loadData);
+  loadData();
+  // 60秒ごとに自動更新
+  setInterval(loadData, 60000);
+
+  function loadData(){
+    updatedEl.textContent = '更新中...';
+    fetch(GAS_URL + '?t=' + Date.now())
+      .then(function(res){ return res.json(); })
+      .then(function(data){
+        var items = (data && data.items) ? data.items : [];
+        render(items);
+        var now = new Date();
+        updatedEl.textContent = '最終更新 ' + now.toTimeString().slice(0, 8);
+      })
+      .catch(function(){
+        updatedEl.textContent = '読み込みに失敗しました';
+      });
+  }
+
+  function render(items){
+    countEl.textContent = items.length;
+    markersLayer.clearLayers();
+
+    if(!items.length){
+      listEl.innerHTML = '<div class="empty">現在、リタイヤ申告はありません。</div>';
+      return;
+    }
+
+    var bounds = [];
+    listEl.innerHTML = items.map(function(x){
+      var hasPos = x.lat !== '' && x.lng !== '' && !isNaN(Number(x.lat)) && !isNaN(Number(x.lng));
+      var gmapUrl = hasPos ? ('https://www.google.com/maps?q=' + x.lat + ',' + x.lng) : '';
+
+      if(hasPos){
+        var lat = Number(x.lat), lng = Number(x.lng);
+        bounds.push([lat, lng]);
+        L.marker([lat, lng]).addTo(markersLayer)
+          .bindPopup('<b>ゼッケン #' + escapeHtml(x.bib) + '</b><br>' + escapeHtml(x.time) + '<br><a href="' + gmapUrl + '" target="_blank">Googleマップを開く</a>');
+      }
+
+      var accText = x.accuracy ? ('（誤差 約' + escapeHtml(x.accuracy) + 'm）') : '';
+      return '<div class="card">'
+        + '<div>'
+        +   '<div class="bib">#' + escapeHtml(x.bib) + '</div>'
+        +   '<div class="meta">' + escapeHtml(x.time) + accText + '</div>'
+        + '</div>'
+        + (hasPos
+            ? '<a class="map-btn" href="' + gmapUrl + '" target="_blank" rel="noopener">マップを開く</a>'
+            : '<span class="meta">位置情報なし</span>')
+        + '</div>';
+    }).join('');
+
+    if(bounds.length === 1){
+      map.setView(bounds[0], 14);
+    } else if(bounds.length > 1){
+      map.fitBounds(bounds, { padding: [30, 30] });
+    }
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {'&':'&','<':'<','>':'>','"':'"',"'":'''}[c];
+    });
+  }
+</script>
+</body>
+</html>
