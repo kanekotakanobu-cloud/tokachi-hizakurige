@@ -75,8 +75,8 @@
 <script>
   var GAS_URL = "https://script.google.com/macros/s/AKfycbzuK2qigbIv-WqCfDpLeddghu394paNaMSoDDrktUpoVB6Sk47CM9QxHqfwQoU4Nu48gg/exec";
 
-  // 十勝・芽室・鹿追付近を初期表示
-  var map = L.map('map').setView([43.05, 142.98], 10);
+  // 十勝・鹿追付近を初期表示
+  var map = L.map('map').setView([43.11, 142.99], 11);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap contributors'
   }).addTo(map);
@@ -89,7 +89,6 @@
 
   reloadBtn.addEventListener('click', loadData);
   loadData();
-  // 60秒ごとに自動更新
   setInterval(loadData, 60000);
 
   function loadData(){
@@ -102,7 +101,7 @@
         var now = new Date();
         updatedEl.textContent = '最終更新 ' + now.toTimeString().slice(0, 8);
       })
-      .catch(function(){
+      .catch(function(err){
         updatedEl.textContent = '読み込みに失敗しました';
       });
   }
@@ -118,17 +117,19 @@
 
     var bounds = [];
     listEl.innerHTML = items.map(function(x){
-      var hasPos = x.lat !== '' && x.lng !== '' && !isNaN(Number(x.lat)) && !isNaN(Number(x.lng));
-      var gmapUrl = hasPos ? ('https://www.google.com/maps?q=' + x.lat + ',' + x.lng) : '';
+      var lat = Number(x.lat);
+      var lng = Number(x.lng);
+      // 正しい緯度・経度（緯度-90〜90、経度-180〜180）のみ有効とみなす
+      var hasPos = x.lat !== '' && x.lng !== '' && !isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+      var gmapUrl = hasPos ? ('https://www.google.com/maps?q=' + lat + ',' + lng) : '';
 
       if(hasPos){
-        var lat = Number(x.lat), lng = Number(x.lng);
         bounds.push([lat, lng]);
         L.marker([lat, lng]).addTo(markersLayer)
           .bindPopup('<b>ゼッケン #' + escapeHtml(x.bib) + '</b><br>' + escapeHtml(x.time) + '<br><a href="' + gmapUrl + '" target="_blank">Googleマップを開く</a>');
       }
 
-      var accText = x.accuracy ? ('（誤差 約' + escapeHtml(x.accuracy) + 'm）') : '';
+      var accText = (hasPos && x.accuracy) ? ('（誤差 約' + escapeHtml(x.accuracy) + 'm）') : '';
       return '<div class="card">'
         + '<div>'
         +   '<div class="bib">#' + escapeHtml(x.bib) + '</div>'
