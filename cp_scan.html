@@ -3,12 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>リタイヤ申告</title>
+<title>CP通過スキャン</title>
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
 <style>
   :root{
-    --bg:#F5F2EE; --surface:#FFFFFF; --ink:#221E1A; --muted:#6B625A;
-    --danger:#B83227; --danger-press:#8F241B; --border:#E0D8CE;
-    --ok:#1F6F5C; --warn:#B07A12;
+    --bg:#EEF2EE; --surface:#FFFFFF; --ink:#16241E; --muted:#5C6B64;
+    --primary:#1F6F5C; --primary-press:#16543F; --border:#D6E0D9;
+    --warn:#C08A1E; --danger:#C0392B; --ok:#1F6F5C;
   }
   *{box-sizing:border-box;}
   html,body{margin:0;}
@@ -16,183 +17,343 @@
     background:var(--bg); color:var(--ink);
     font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
     line-height:1.5; -webkit-text-size-adjust:100%;
-    padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 28px);
+    padding:env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 24px);
   }
-  .wrap{max-width:460px; margin:0 auto;}
-  h1{font-size:22px; font-weight:800; margin:18px 0 6px;}
-  .sub{font-size:14px; color:var(--muted); margin:0 0 16px;}
+  .wrap{max-width:480px; margin:0 auto;}
+  h1{font-size:22px; font-weight:800; margin:14px 0 10px; display:flex; justify-content:space-between; align-items:center;}
+  .badge{
+    font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px;
+    background:#D6E0D9; color:var(--ink);
+  }
+  .badge.ok{background:#D4ECE5; color:var(--ok);}
+  .badge.wait{background:#FBEED2; color:#8A6110;}
+
   .card{
     background:var(--surface); border:1px solid var(--border);
-    border-radius:14px; padding:16px; margin:0 0 14px;
+    border-radius:14px; padding:14px; margin:0 0 12px;
   }
-  label{display:block; font-weight:700; font-size:15px; margin:0 0 8px;}
-  input[type="text"]{
-    width:100%; height:52px; border:2px solid var(--border); border-radius:10px;
-    font-size:20px; font-weight:700; padding:0 14px; background:#fff; color:var(--ink);
+  label{display:block; font-weight:700; font-size:14px; margin:0 0 6px;}
+  select, input[type="text"]{
+    width:100%; height:48px; border:2px solid var(--border); border-radius:10px;
+    font-size:18px; font-weight:700; padding:0 12px; background:#fff; color:var(--ink);
   }
-  .gps-box{
-    font-size:13px; color:var(--muted); background:#F8F6F3;
-    border-radius:10px; padding:10px 12px; margin-top:10px;
-  }
+  .row{display:flex; gap:8px; margin-top:8px;}
   .btn{
     display:inline-flex; align-items:center; justify-content:center;
-    width:100%; min-height:54px; border:none; border-radius:12px;
-    font-size:17px; font-weight:800; cursor:pointer; margin-top:14px;
+    width:100%; min-height:48px; border:none; border-radius:10px;
+    font-size:16px; font-weight:800; cursor:pointer;
   }
-  .btn-danger{background:var(--danger); color:#fff;}
-  .btn-danger:active{background:var(--danger-press);}
-  .btn-ghost{background:#fff; color:var(--ink); border:2px solid var(--border); min-height:46px; font-size:15px;}
-  .status{
-    padding:14px; border-radius:12px; font-weight:700; font-size:15px;
-    margin-top:12px; display:none;
+  .btn-primary{background:var(--primary); color:#fff;}
+  .btn-primary:active{background:var(--primary-press);}
+  .btn-ghost{background:#fff; color:var(--primary); border:2px solid var(--primary);}
+  .btn-warn{background:var(--warn); color:#fff;}
+  .btn-sm{min-height:40px; font-size:14px; padding:0 12px;}
+
+  #reader{width:100%; border-radius:10px; overflow:hidden; background:#000;}
+  .flash{
+    padding:14px; border-radius:12px; text-align:center; margin-top:10px;
+    font-size:20px; font-weight:800; background:#F3F6F4; color:var(--ink);
+    border:2px solid var(--border); transition:background .15s;
   }
-  .status.ok{display:block; background:#D4ECE5; color:var(--ok);}
-  .status.wait{display:block; background:#FBEED2; color:var(--warn);}
-  .status.err{display:block; background:#FADBD8; color:var(--danger);}
+  .flash.success{background:#D4ECE5; border-color:var(--ok); color:var(--ok);}
+  .flash.dup{background:#FBEED2; border-color:var(--warn); color:#8A6110;}
+
+  .stats{display:flex; justify-content:space-between; font-size:14px; font-weight:700; margin-bottom:8px;}
+  .log-list{max-height:220px; overflow-y:auto; font-size:13px; border-top:1px solid var(--border);}
+  .log-item{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:8px 4px; border-bottom:1px solid #EEF2EE;
+  }
+  .log-item .bib{font-size:16px; font-weight:800;}
+  .log-item .meta{color:var(--muted); font-size:12px;}
+  .pill{font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px;}
+  .pill.sent{background:#D4ECE5; color:var(--ok);}
+  .pill.pending{background:#FBEED2; color:#8A6110;}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>リタイヤ申告</h1>
-  <p class="sub">電波が弱い場所でも端末に保存され、通信回復後に自動送信されます。</p>
+
+  <h1>
+    <span>CP通過スキャン</span>
+    <span id="netBadge" class="badge ok">オンライン</span>
+  </h1>
 
   <div class="card">
-    <label for="bibInput">ゼッケン番号</label>
-    <input id="bibInput" type="text" inputmode="numeric" placeholder="例 123">
-
-    <div class="gps-box" id="gpsBox">現在地：取得中...</div>
-
-    <button id="sendBtn" class="btn btn-danger">リタイヤを申告する</button>
-    <button id="retryGpsBtn" class="btn btn-ghost">現在地を取り直す</button>
-
-    <div id="statusBox" class="status"></div>
+    <label for="cpSelect">担当チェックポイント</label>
+    <select id="cpSelect">
+      <option value="CP1">CP1：道の駅しかおい</option>
+      <option value="AID1">AID1：セブンイレブン新得店</option>
+      <option value="CP2">CP2：セブンイレブン十勝清水南店</option>
+      <option value="AID2">AID2：セブンイレブン十勝御影店</option>
+      <option value="CP3">CP3：セブンイレブン芽室IC</option>
+      <option value="TURN">折り返しP：西帯広セコマ横断歩道</option>
+      <option value="GOAL">ゴール：芽室嵐山スキー場駐車場</option>
+    </select>
   </div>
+
+  <div class="card">
+    <div id="reader"></div>
+    <div class="row">
+      <button id="toggleCam" class="btn btn-primary">カメラを起動する</button>
+    </div>
+    <div id="flashBox" class="flash">待機中（QRをかざしてください）</div>
+  </div>
+
+  <div class="card">
+    <label for="manualBib">手入力で記録（QRが読めない場合）</label>
+    <div class="row" style="margin-top:0;">
+      <input id="manualBib" type="text" inputmode="numeric" placeholder="例 123">
+      <button id="manualBtn" class="btn btn-primary" style="width:110px; flex-shrink:0;">記録</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="stats">
+      <span>記録数: <b id="totalCount">0</b> 件</span>
+      <span style="color:#8A6110;">未送信: <b id="pendingCount">0</b> 件</span>
+    </div>
+    <div class="row" style="margin-bottom:10px;">
+      <button id="flushBtn" class="btn btn-warn btn-sm">今すぐ再送</button>
+      <button id="csvBtn" class="btn btn-ghost btn-sm">CSV保存</button>
+    </div>
+    <div id="logList" class="log-list"></div>
+  </div>
+
 </div>
 
 <script>
   var GAS_URL = "https://script.google.com/macros/s/AKfycbzuK2qigbIv-WqCfDpLeddghu394paNaMSoDDrktUpoVB6Sk47CM9QxHqfwQoU4Nu48gg/exec";
-  var STORAGE_KEY = "tokachi100km_retire_queue_v1";
+  var STORAGE_KEY = "tokachi100km_cp_logs_v1";
+  var CP_KEY = "tokachi100km_selected_cp";
   var FETCH_TIMEOUT_MS = 10000;
+  var COOLDOWN_MS = 5000;
 
-  var bibInput = document.getElementById('bibInput');
-  var gpsBox = document.getElementById('gpsBox');
-  var sendBtn = document.getElementById('sendBtn');
-  var retryGpsBtn = document.getElementById('retryGpsBtn');
-  var statusBox = document.getElementById('statusBox');
+  var cpSelect = document.getElementById('cpSelect');
+  var netBadge = document.getElementById('netBadge');
+  var toggleCamBtn = document.getElementById('toggleCam');
+  var flashBox = document.getElementById('flashBox');
+  var manualBib = document.getElementById('manualBib');
+  var manualBtn = document.getElementById('manualBtn');
+  var totalCount = document.getElementById('totalCount');
+  var pendingCount = document.getElementById('pendingCount');
+  var flushBtn = document.getElementById('flushBtn');
+  var csvBtn = document.getElementById('csvBtn');
+  var logList = document.getElementById('logList');
 
-  var currentPos = { lat: '', lng: '', accuracy: '' };
+  var html5QrCode = null;
+  var isScanning = false;
   var isFlushing = false;
+  var lastScan = { bib: null, time: 0 };
 
   window.addEventListener('DOMContentLoaded', function(){
-    getGps();
-    flushQueue();
-    setInterval(flushQueue, 15000);
-    window.addEventListener('online', flushQueue);
+    var savedCp = localStorage.getItem(CP_KEY);
+    if(savedCp) cpSelect.value = savedCp;
+    updateNetBadge();
+    renderLogs();
+    setInterval(flushPending, 15000);
+    window.addEventListener('online', function(){ updateNetBadge(); flushPending(); });
+    window.addEventListener('offline', updateNetBadge);
   });
 
-  retryGpsBtn.addEventListener('click', getGps);
+  cpSelect.addEventListener('change', function(){
+    localStorage.setItem(CP_KEY, cpSelect.value);
+  });
 
-  function getGps(){
-    if(!navigator.geolocation){
-      gpsBox.textContent = '現在地：お使いの端末は位置情報に非対応です';
-      return;
+  function updateNetBadge(){
+    if(navigator.onLine === false){
+      netBadge.textContent = 'オフライン';
+      netBadge.className = 'badge wait';
+    } else {
+      netBadge.textContent = 'オンライン';
+      netBadge.className = 'badge ok';
     }
-    gpsBox.textContent = '現在地：取得中...';
-    navigator.geolocation.getCurrentPosition(
-      function(pos){
-        currentPos = {
-          lat: pos.coords.latitude.toFixed(6),
-          lng: pos.coords.longitude.toFixed(6),
-          accuracy: Math.round(pos.coords.accuracy)
-        };
-        gpsBox.textContent = '現在地取得OK（誤差 約' + currentPos.accuracy + 'm）';
-      },
-      function(){
-        gpsBox.textContent = '現在地：取得できませんでした（空欄でも送信できます）';
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-    );
   }
 
-  function showStatus(msg, cls){
-    statusBox.textContent = msg;
-    statusBox.className = 'status ' + cls;
+  function playBeep(){
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 1200;
+      gain.gain.value = 0.2;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.12);
+    } catch(e){}
   }
 
-  sendBtn.addEventListener('click', function(){
-    var bib = bibInput.value.trim();
-    if(!bib){
-      showStatus('ゼッケン番号を入力してください。', 'err');
-      return;
-    }
+  toggleCamBtn.addEventListener('click', function(){
+    if(!isScanning){ startCamera(); } else { stopCamera(); }
+  });
+
+  function startCamera(){
+    if(!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+    html5QrCode.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 220, height: 220 } },
+      onScanSuccess,
+      function(){}
+    ).then(function(){
+      isScanning = true;
+      toggleCamBtn.textContent = 'カメラを止める';
+      toggleCamBtn.className = 'btn btn-ghost';
+      setFlash('QRコードをかざしてください', '');
+    }).catch(function(err){
+      setFlash('カメラを起動できません: ' + err, 'dup');
+    });
+  }
+
+  function stopCamera(){
+    if(!html5QrCode) return;
+    html5QrCode.stop().then(function(){
+      isScanning = false;
+      toggleCamBtn.textContent = 'カメラを起動する';
+      toggleCamBtn.className = 'btn btn-primary';
+      setFlash('カメラ停止中', '');
+    });
+  }
+
+  function onScanSuccess(decodedText){
+    var bib = String(decodedText).trim();
+    if(!bib) return;
+    recordBib(bib);
+  }
+
+  manualBtn.addEventListener('click', function(){
+    var bib = manualBib.value.trim();
+    if(!bib) return;
+    manualBib.value = '';
+    recordBib(bib);
+  });
+
+  function setFlash(msg, type){
+    flashBox.textContent = msg;
+    flashBox.className = 'flash' + (type ? ' ' + type : '');
+  }
+
+  function recordBib(bib){
     var now = Date.now();
-    var payload = {
-      id: 'ret_' + now + '_' + Math.random().toString(36).slice(2, 7),
-      type: 'retire',
+    if(lastScan.bib === bib && (now - lastScan.time) < COOLDOWN_MS){
+      setFlash('直前に記録済み: ' + bib, 'dup');
+      return;
+    }
+    lastScan = { bib: bib, time: now };
+    playBeep();
+    if(navigator.vibrate) navigator.vibrate(100);
+
+    var entry = {
+      id: 'cp_' + now + '_' + Math.random().toString(36).slice(2, 7),
+      type: 'cp',
+      cp: cpSelect.value,
       bib: bib,
-      lat: currentPos.lat,
-      lng: currentPos.lng,
-      accuracy: currentPos.accuracy,
-      clientTime: new Date(now).toISOString()
+      clientTime: new Date(now).toISOString(),
+      status: 'pending'
     };
 
-    var queue = loadQueue();
-    queue.push(payload);
-    saveQueue(queue);
-    showStatus('申告を受け付けました。本部へ送信しています...', 'wait');
-    sendBtn.disabled = true;
+    var logs = loadLogs();
+    logs.unshift(entry);
+    saveLogs(logs);
+    renderLogs();
+    setFlash('OK! ゼッケン ' + bib + ' (' + entry.cp + ')', 'success');
 
-    flushQueue(function(sent){
-      sendBtn.disabled = false;
-      if(sent){
-        showStatus('本部へリタイヤ申告を送信しました（ゼッケン ' + bib + '）。安全な場所でお待ちください。', 'ok');
-      } else {
-        showStatus('通信不安定のため端末に保存しました。電波が戻り次第、自動送信されます。', 'wait');
-      }
-    });
-  });
+    flushPending();
+  }
 
-  function loadQueue(){
+  function loadLogs(){
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       return raw ? JSON.parse(raw) : [];
     } catch(e){ return []; }
   }
-  function saveQueue(q){
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(q)); } catch(e){}
+  function saveLogs(logs){
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(logs)); } catch(e){}
   }
 
-  function flushQueue(cb){
-    if(isFlushing){ if(cb) cb(false); return; }
-    var q = loadQueue();
-    if(!q.length){ if(cb) cb(true); return; }
-    if(navigator.onLine === false){ if(cb) cb(false); return; }
+  flushBtn.addEventListener('click', flushPending);
+
+  function flushPending(){
+    if(isFlushing || navigator.onLine === false) return;
+    var logs = loadLogs();
+    var target = logs.find(function(x){ return x.status === 'pending'; });
+    if(!target) return;
 
     isFlushing = true;
-    var item = q[0];
+    postWithTimeout(target)
+      .then(function(){
+        var updated = loadLogs();
+        var item = updated.find(function(x){ return x.id === target.id; });
+        if(item) item.status = 'sent';
+        saveLogs(updated);
+        renderLogs();
+      })
+      .catch(function(){})
+      .finally(function(){
+        isFlushing = false;
+        if(loadLogs().some(function(x){ return x.status === 'pending'; })){
+          setTimeout(flushPending, 300);
+        }
+      });
+  }
+
+  function postWithTimeout(payload){
     var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     var timer = controller ? setTimeout(function(){ controller.abort(); }, FETCH_TIMEOUT_MS) : null;
-
-    fetch(GAS_URL, {
+    return fetch(GAS_URL, {
       method: 'POST',
       mode: 'no-cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(item),
+      body: JSON.stringify(payload),
       signal: controller ? controller.signal : undefined
-    })
-    .then(function(){
-      var updated = loadQueue().filter(function(x){ return x.id !== item.id; });
-      saveQueue(updated);
-      if(cb) cb(true);
-    })
-    .catch(function(){
-      if(cb) cb(false);
-    })
-    .finally(function(){
+    }).finally(function(){
       if(timer) clearTimeout(timer);
-      isFlushing = false;
     });
   }
+
+  function formatTime(iso){
+    var d = new Date(iso);
+    return d.toTimeString().slice(0, 8);
+  }
+
+  function renderLogs(){
+    var logs = loadLogs();
+    totalCount.textContent = logs.length;
+    var pCount = logs.filter(function(x){ return x.status === 'pending'; }).length;
+    pendingCount.textContent = pCount;
+
+    logList.innerHTML = logs.slice(0, 50).map(function(x){
+      var cls = x.status === 'sent' ? 'sent' : 'pending';
+      var lbl = x.status === 'sent' ? '送信済' : '待機中';
+      return '<div class="log-item">'
+        + '<div><span class="bib">#' + escapeHtml(x.bib) + '</span> '
+        + '<span class="meta">' + escapeHtml(x.cp) + ' / ' + formatTime(x.clientTime) + '</span></div>'
+        + '<span class="pill ' + cls + '">' + lbl + '</span>'
+        + '</div>';
+    }).join('');
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  csvBtn.addEventListener('click', function(){
+    var logs = loadLogs();
+    if(!logs.length){ alert('記録がありません'); return; }
+    var rows = [['id','cp','bib','clientTime','status']];
+    logs.forEach(function(x){ rows.push([x.id, x.cp, x.bib, x.clientTime, x.status]); });
+    var csv = rows.map(function(r){ return r.join(','); }).join('\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'cp_logs_' + cpSelect.value + '.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
 </script>
 </body>
 </html>
